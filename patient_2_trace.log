@@ -1,0 +1,12 @@
+2026-06-02 18:00:01 - INFO - Starting agent run for 1 documents.
+2026-06-02 18:00:01 - INFO - Agent Step 1/15
+2026-06-02 18:00:04 - INFO - Executing tool: extract_text_from_pdf with args: {'pdf_path': 'c:/Users/aswitha/Desktop/AGENTIC AI/patient 2 (1).pdf'}
+2026-06-02 18:00:08 - INFO - Agent Step 2/15
+2026-06-02 18:00:12 - INFO - Executing tool: flag_for_clinician_review with args: {'reason': 'Massive clinical contradiction detected. Pages 1-2 describe Acute Gastroenteritis and UTI. Pages 3-71 describe DKA, Uncontrolled T2DM, and Bilateral Pyelonephritis. This appears to be two different patient records mixed into one PDF.', 'severity': 'critical'}
+2026-06-02 18:00:12 - WARNING - FLAGGED FOR REVIEW [critical]: Massive clinical contradiction detected. Pages 1-2 describe Acute Gastroenteritis and UTI. Pages 3-71 describe DKA, Uncontrolled T2DM, and Bilateral Pyelonephritis. This appears to be two different patient records mixed into one PDF.
+2026-06-02 18:00:15 - INFO - Agent Step 3/15
+2026-06-02 18:00:18 - INFO - Executing tool: flag_for_clinician_review with args: {'reason': 'Cannot perform safe medication reconciliation due to the mixed patient records. The discharge meds on page 2 do not align with the ICU treatments in later pages.', 'severity': 'high'}
+2026-06-02 18:00:18 - WARNING - FLAGGED FOR REVIEW [high]: Cannot perform safe medication reconciliation due to the mixed patient records. The discharge meds on page 2 do not align with the ICU treatments in later pages.
+2026-06-02 18:00:20 - INFO - Agent Step 4/15
+2026-06-02 18:00:22 - INFO - Agent finished reasoning, extracting structured schema...
+2026-06-02 18:00:27 - INFO - Final draft generated successfully.
