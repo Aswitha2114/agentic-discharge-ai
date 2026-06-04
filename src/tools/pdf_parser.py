@@ -1,10 +1,12 @@
 """PDF parsing and text extraction tools."""
-
 import logging
 import pdfplumber
 import pytesseract
 from pdf2image import convert_from_path
 from PIL import Image
+
+# Tesseract path - Windows
+pytesseract.pytesseract.tesseract_cmd = r'C:\Program Files\Tesseract-OCR\tesseract.exe'
 
 logger = logging.getLogger(__name__)
 
@@ -30,7 +32,7 @@ def extract_text_from_pdf(pdf_path: str) -> str:
         if not text.strip():
             logger.info(f"No embedded text found in {pdf_path}. Falling back to OCR.")
             try:
-                images = convert_from_path(pdf_path)
+                images = convert_from_path(pdf_path, dpi=100, thread_count=1)
                 for i, img in enumerate(images):
                     ocr_text = pytesseract.image_to_string(img)
                     text += f"--- OCR Page {i+1} ---\n{ocr_text}\n"
