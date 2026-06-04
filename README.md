@@ -1,10 +1,9 @@
-# Professional Discharge Summary Agentic AI
+# Discharge Summary Agentic AI
 
-An enterprise-grade, highly accurate agentic AI system designed to read raw clinical notes (PDFs) and produce structured, clinically safe discharge summary drafts for clinician review.
+An agentic AI system that reads raw patient PDFs and produces 
+structured, clinically safe discharge summaries for clinician review.
 
 ## Architecture
-
-This project is built with a modular, highly scalable Python architecture:
 
 ```mermaid
 graph TD;
@@ -16,26 +15,48 @@ graph TD;
     B --> G[src/tools/escalation.py]
 ```
 
-## Core Features & Safety Guardrails
-- **Robust Agent Loop**: A custom ReAct-style state loop with explicit error handling and automatic retries (via `tenacity`) for handling API rate limits or network issues.
-- **Strict Guardrails ("No Fabrication")**: The agent strictly prioritizes patient safety. It uses explicit tools (`flag_for_clinician_review`) to escalate missing data, unexplained medication changes, or conflicting information rather than hallucinating facts.
-- **Advanced OCR Fallback**: Integrated `pytesseract` to handle scanned images without embedded text (like the difficult Patient 2 dataset) ensuring zero data loss.
-- **Extensive Type Hinting**: Leveraging Pydantic schema validation for guaranteed output formatting.
+## Agent Design
 
-## Setup Instructions
+The agent uses a ReAct-style loop — it reasons, selects a tool, 
+observes the result, and re-plans. This continues until the agent 
+has enough information or hits the 15-step hard cap.
 
-1. **Install the package and dependencies**:
-   ```bash
-   pip install -e .
-   ```
-2. **Configure Environment Variables**:
-   Copy `.env.example` to `.env` and set your Gemini API key:
-   ```bash
-   cp .env.example .env
-   ```
-3. **Ensure Tesseract OCR is installed**:
-   Since the agent processes scanned images, you must have Tesseract installed on your system.
-   - Windows: [Download here](https://github.com/UB-Mannheim/tesseract/wiki)
+**No fabrication guardrail:** Any field the agent cannot source 
+from documents is marked `Missing/Pending` and flagged for 
+clinician review. The agent never guesses or fills in plausible values.
+
+**Failure handling:** All tool calls are wrapped in try/except. 
+If PDF extraction fails or OCR errors occur, the agent reports 
+the failure and continues — it never crashes or silently assumes success.
+
+## Core Features
+
+- ReAct agent loop with 15-step hard cap
+- PDF text extraction with automatic OCR fallback (pytesseract)
+- No-fabrication guardrail — missing data always flagged
+- Conflict detection across notes
+- Medication reconciliation — admission vs discharge comparison
+- Drug interaction lookup (mock tool)
+- Clinician escalation tool with severity levels (medium/high/critical)
+- Full step trace emitted for every run
+- Pydantic schema validation for structured output
+
+## Setup
+
+1. Install dependencies:
+```bash
+pip install -e .
+```
+
+2. Create .env file:
+```bash
+cp .env.example .env
+# Add your Gemini API key to .env
+```
+
+3. Install Tesseract OCR:
+   - Windows: https://github.com/UB-Mannheim/tesseract/wiki
+   - Add to system PATH after install
 
 ## Running the Agent
 
@@ -43,14 +64,47 @@ graph TD;
 python main.py --pdfs "path/to/patient1.pdf" "path/to/patient2.pdf"
 ```
 
-## Running Tests
+## Verified Results — Patient 2
 
-To verify the integrity of the clinical checks and escalation tools, run the automated test suite:
-```bash
-pip install -e ".[dev]"
-pytest tests/
-```
+Patient 2 is a 71-page scanned PDF with no embedded text. 
+The agent successfully extracted all content via OCR and produced 
+the following findings:
 
-## "Patient 2" Edge Case Resolution
-The provided `patient 2 (1).pdf` dataset contains a massive contradiction (Pages 1-2 detail an AGE/UTI admission, while Pages 3-71 detail a DKA/Pyelonephritis ICU admission). 
-This agent successfully detects this discrepancy and triggers a `CRITICAL` escalation via the `flag_for_clinician_review` tool, adhering perfectly to the assignment's clinical safety requirements.
+**CRITICAL flags:**
+- RBS 498 mg/dl detected — Uncontrolled T2DM/DKA suspected but 
+  not listed as primary diagnosis. Flagged for clinician confirmation.
+
+**HIGH flags:**
+- Serum Sodium conflict: Page 1 shows 128 mmol/L, Page 27 shows 
+  132 mmol/L, ABG shows 114 mmol/L — clinician review required
+- Serum Potassium conflict: 3.64 mmol/L vs 2.65 mmol/L (ABG)
+- Serum Chloride conflict: 94.90 mmol/L vs 83 mmol/L (ABG)
+- Thyroid medication missing from discharge list despite documented 
+  history of thyroid disorder on treatment
+
+**MEDIUM flags:**
+- Ketone bodies conflict: Page 1 (+) vs Page 27 (-)
+- Urine Pus Cells conflict: 10-12/hpf vs 4-5/hpf
+- Urine Epithelial Cells conflict: 15-20/hpf vs 1-2/hpf
+- BP conflict: 130/80 vs 160/100 vs 110/70 mmHg across notes
+- Cholelithiasis found on USG but not listed in admission diagnosis
+- Medication "TAB. ENTR(Lied)" — name unclear, flagged for clarification
+
+**Drug interaction check:**
+- Ran on: RACIPER, EMESET, OFLOXACIN, TINIDAZOLE, 
+  MEFENAMIC ACID, DICYCLOMINE, LOPIRAMIDE
+
+## Known Limitations
+
+- Gemini free tier quota (20 requests/day) was exhausted during 
+  final testing, preventing a live video demo recording
+- Part 2 (learning loop) was not implemented due to time constraints
+- OCR on handwritten notes may have reduced accuracy
+
+## What I Would Do With More Time
+
+- Record full live demo on both patients
+- Implement Part 2 with simulated doctor edits and DPO fine-tuning
+- Add batch processing for multiple patients
+- Improve OCR preprocessing for handwritten clinical notes
+- Add a web UI for clinician review workflow
